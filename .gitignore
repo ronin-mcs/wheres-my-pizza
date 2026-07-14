@@ -1,0 +1,18 @@
+# Go build artifacts
+bin/
+*.exe
+*.test
+*.out
+
+# Local environment
+.env
+.env.*
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Project notes / private spec
+тз.md
