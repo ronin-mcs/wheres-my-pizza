@@ -1,6 +1,7 @@
 package httpadapter
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,7 +62,14 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 
 	h.enrichOrder(&request)
 
-	if err := h.service.CreateOrder(r.Context(), &request); err != nil {
+	idempotencyKey := r.Header.Get("Idempotency-Key")
+	ctx := context.WithValue(r.Context(), "Idempotency-Key", idempotencyKey)
+
+	if err := h.service.CreateOrder(ctx, &request); err != nil {
+		if errors.Is(err, models.ErrHttpIdempotencyKeyConflict) {
+			h.logger.Info("create_order", "orders already exists", "order_id", request.ID)
+			writeCreateOrderResponse(w, request)
+		}
 		h.logger.Error("create_order", "failed to create order", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

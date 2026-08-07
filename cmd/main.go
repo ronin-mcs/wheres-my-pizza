@@ -175,9 +175,11 @@ func runKitchenWorker(
 	dbAdapter := dbadapter.NewDBAdapter(logger, db)
 	kitchenService := domain.NewKitchenService(logger, dbAdapter, nil)
 
-	kitchenService.Start(ctx, flags.workerName, flags.orderTypes, flags.heartbeatInterval, flags.prefetch)
-
-	<-ctx.Done()
+	err := kitchenService.Start(ctx, flags.workerName, flags.orderTypes, flags.heartbeatInterval, flags.prefetch)
+	if err != nil {
+		return err
+	}
+	<-ctx.Done() // я хз для чего оно тут стоил
 	logger.WithRequestID("shutdown").Info("graceful_shutdown", "Kitchen Worker stopped", "worker_name", flags.workerName)
 
 	return nil

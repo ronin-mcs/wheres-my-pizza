@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"wheres-my-pizza/internal/logging"
@@ -42,7 +43,7 @@ func (s *OrderService) StartOutbox(ctx context.Context) <-chan error {
 					for i := 0; i < 3; i++ {
 						err := s.rabbitmq.PublishOrder(ctx, order)
 						// обрабатываем только фатальные ошибки
-						// if err ==
+						// if err == 
 						if err != nil {
 							s.logger.Error("publish_order", fmt.Sprintf("failed to publish order to rabbitmq. Attempt: %d", i), err)
 						} else {
@@ -63,13 +64,31 @@ func (s *OrderService) StartOutbox(ctx context.Context) <-chan error {
 	return err_chan
 }
 
+
 func (s *OrderService) CreateOrder(ctx context.Context, order *models.Order) error {
+	err := s.dbadapter.CheckHttpIdempotencyKey(ctx)
+	if err != nil {
+		return err
+	}
+
+	payload, err := json.Marshal(models.NewOrderMessage(order))
+	if err != nil {
+		s.logger.Error("marshal_order", "failed to marshal order sir", err)
+		return err
+	}
+	orderPayload := &models.OutboxPayload{
+		MessageID:   logging.NewRequestID(),
+		PayloadJson: payload,
+		Priority:    order.Priority,
+		RoutingKey:  fmt.Sprintf("kitchen.%s.%d", order.OrderType, order.Priority),
+	}
+
 	if err := s.dbadapter.SaveOrder(ctx, order); err != nil {
 		s.logger.Error("save_order", "failed to save order to db", err)
 		return err
 	}
 
-	if err := s.rabbitmq.PublishOrder(ctx, order); err != nil {
+	if err := s.rabbitmq.PublishOrder(ctx, orderPayload); err != nil {
 		s.logger.Error("publish_order", "failed to publish order to rabbitmq", err)
 		return err
 	}

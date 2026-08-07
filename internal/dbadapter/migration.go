@@ -22,7 +22,12 @@ func RunMigrations(ctx context.Context, db *pgxpool.Pool) error {
 			"status"           text          default 'received',
 			"processed_by"     text,
 			"completed_at"     timestamptz
+			"http_idempotency_key" text unique not null
 		);
+
+		Create index if not exists orders_http_idempotency_key_idx 
+		on orders (http_idempotency_key)
+		where http_idempotency_key is not null;
 
 		create table if not exists order_items (
 			"id"         serial        primary key,
